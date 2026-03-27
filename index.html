@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard de Cierre Mensual</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="page-shell">
+    <header class="hero">
+      <div>
+        <p class="eyebrow">Glovox</p>
+        <h1>Dashboard de cierre mensual</h1>
+        <p class="hero-copy">Actualiza <code>data.json</code> o sube un archivo con la misma estructura para reconstruir el dashboard.</p>
+      </div>
+      <div class="badge" id="recordCount">0 negocios</div>
+    </header>
+
+    <section class="toolbar panel">
+      <div class="toolbar-group toolbar-group--source">
+        <div>
+          <div class="toolbar-label">Fuente de datos</div>
+          <div class="tiny-note" id="sourceLabel">Fuente actual: data.json</div>
+        </div>
+        <label class="upload-btn" for="fileInput">Subir JSON</label>
+        <input id="fileInput" type="file" accept="application/json" />
+      </div>
+
+      <div class="toolbar-group toolbar-group--filters">
+        <label>
+          <span>Área de negocio</span>
+          <select id="filterArea"></select>
+        </label>
+        <label>
+          <span>Categoría evento</span>
+          <select id="filterCategoria"></select>
+        </label>
+        <label>
+          <span>Principal cliente</span>
+          <select id="filterCliente"></select>
+        </label>
+        <label>
+          <span>Estado negocio</span>
+          <select id="filterEstado"></select>
+        </label>
+        <button id="resetFilters" class="ghost-btn">Limpiar filtros</button>
+      </div>
+    </section>
+
+    <section class="tabs-bar">
+      <button class="tab-btn is-active" data-page="resumen">Resumen ejecutivo</button>
+      <button class="tab-btn" data-page="detalle">Detalle operativo</button>
+      <button class="tab-btn" data-page="gasto">Detalle de gasto</button>
+    </section>
+
+    <main>
+      <section class="dashboard-page is-active" id="page-resumen">
+        <section class="topbar">
+          <div>
+            <p class="eyebrow">Resumen ejecutivo</p>
+            <h2 id="dashboardTitle">Cierre consolidado</h2>
+          </div>
+        </section>
+
+        <section class="cards-grid" id="summaryCards"></section>
+
+        <section class="grid two-col">
+          <article class="panel chart-panel">
+            <div class="panel-head">
+              <div>
+                <h3>Resultado por negocio</h3>
+                <p class="muted">Ingreso, gasto y margen de los principales negocios visibles</p>
+              </div>
+            </div>
+            <div class="chart-wrap"><canvas id="businessChart"></canvas></div>
+          </article>
+
+          <article class="panel chart-panel">
+            <div class="panel-head">
+              <div>
+                <h3>Gasto por categoría</h3>
+                <p class="muted">Top categorías según gasto acumulado</p>
+              </div>
+            </div>
+            <div class="chart-wrap"><canvas id="categoryChart"></canvas></div>
+          </article>
+        </section>
+
+        <section class="grid two-col">
+          <article class="panel chart-panel">
+            <div class="panel-head">
+              <div>
+                <h3>Distribución por estado</h3>
+                <p class="muted">Negocios agrupados por <code>estadonv</code></p>
+              </div>
+            </div>
+            <div class="chart-wrap chart-wrap--donut"><canvas id="statusChart"></canvas></div>
+          </article>
+
+          <article class="panel table-panel">
+            <div class="panel-head">
+              <div>
+                <h3>Alertas</h3>
+                <p class="muted">Negocios con sobrepresupuesto o margen negativo</p>
+              </div>
+            </div>
+            <div id="alertsList" class="alerts-list"></div>
+          </article>
+        </section>
+      </section>
+
+      <section class="dashboard-page" id="page-detalle">
+        <section class="grid two-col">
+          <article class="panel chart-panel">
+            <div class="panel-head">
+              <div>
+                <h3>Ingreso por principal cliente</h3>
+                <p class="muted">Participación de clientes en los negocios filtrados</p>
+              </div>
+            </div>
+            <div class="chart-wrap"><canvas id="clientChart"></canvas></div>
+          </article>
+
+          <article class="panel chart-panel">
+            <div class="panel-head">
+              <div>
+                <h3>Desviación vs presupuesto</h3>
+                <p class="muted">Negocios con mayor distancia entre gasto real y presupuesto</p>
+              </div>
+            </div>
+            <div class="chart-wrap"><canvas id="varianceChart"></canvas></div>
+          </article>
+        </section>
+
+        <section class="panel table-panel span-full">
+          <div class="panel-head table-head">
+            <div>
+              <h3>Detalle por negocio</h3>
+              <p class="muted">Agregado a partir del JSON de entrada</p>
+            </div>
+            <input id="searchInput" type="search" placeholder="Buscar negocio, evento, cliente o categoría" />
+          </div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Negocio</th>
+                  <th>Evento</th>
+                  <th>Cliente</th>
+                  <th>Área</th>
+                  <th>Categoría</th>
+                  <th>Estado</th>
+                  <th>Ingreso</th>
+                  <th>Gasto</th>
+                  <th>Presupuesto</th>
+                  <th>Margen</th>
+                  <th>Desviación</th>
+                </tr>
+              </thead>
+              <tbody id="businessTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <section class="dashboard-page" id="page-gasto">
+        <section class="panel matrix-panel span-full">
+          <div class="panel-head panel-head--stack-mobile">
+            <div>
+              <h3>Matriz de gasto por categoría × evento</h3>
+              <p class="muted">Filas por <code>categoria</code> del gasto y columnas por nombre de evento. Más intenso = mayor gasto.</p>
+            </div>
+            <div class="matrix-legend">
+              <span>Bajo</span>
+              <div class="matrix-legend-bar"></div>
+              <span>Alto</span>
+            </div>
+          </div>
+          <div class="matrix-summary" id="expenseMatrixSummary"></div>
+          <div class="heatmap-wrapper" id="expenseMatrixWrapper"></div>
+        </section>
+
+        <section class="panel table-panel span-full">
+          <div class="panel-head">
+            <div>
+              <h3>Top categorías de gasto</h3>
+              <p class="muted">Totales acumulados de gasto y presupuesto para las categorías visibles</p>
+            </div>
+          </div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Categoría gasto</th>
+                  <th>Gasto</th>
+                  <th>Presupuesto</th>
+                  <th>Desviación</th>
+                  <th>Eventos involucrados</th>
+                </tr>
+              </thead>
+              <tbody id="expenseTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
