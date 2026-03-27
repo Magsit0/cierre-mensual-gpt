@@ -64,7 +64,7 @@ function normalizeExpenseRows(rows) {
     categoriaGasto: safeText(row.categoria || row.itemNombreGasto || row.itemNombre),
     gasto: parseNumber(row.Gastos),
     presupuesto: parseNumber(row.GastosPresupuestados),
-    ingreso: parseNumber(row.ingreso_total_neto || row.ingreso_total_neto_prorrateado),
+    ingreso: parseNumber(row.ingreso_total_neto_prorrateado),
     facturado: parseNumber(row.Facturado)
   }));
 }
@@ -84,8 +84,10 @@ function aggregateBusinesses(rows) {
         categoriaEvento: safeText(row.CategoriaEvento2 || row.CategoriaEvento),
         estado: safeText(row.estadonv),
         fechaNegocio: safeText(row.fechaNegocio),
+        fechaAsignacion: safeText(row.fechaAsignacion),
         principalCliente: getPrincipalClient(row),
-        ingreso: parseNumber(row.ingreso_total_neto || row.ingreso_total_neto_prorrateado),
+        ingreso: 0,
+        ingresoProrrateado: 0,
         facturado: parseNumber(row.Facturado),
         gasto: 0,
         presupuesto: 0,
@@ -95,7 +97,8 @@ function aggregateBusinesses(rows) {
     }
 
     const item = map.get(key);
-    item.ingreso = Math.max(item.ingreso, parseNumber(row.ingreso_total_neto || row.ingreso_total_neto_prorrateado));
+    item.ingreso += parseNumber(row.ingreso_total_neto_prorrateado);
+    item.ingresoProrrateado += parseNumber(row.ingreso_total_neto_prorrateado);
     item.facturado = Math.max(item.facturado, parseNumber(row.Facturado));
     item.gasto += parseNumber(row.Gastos);
     item.presupuesto += parseNumber(row.GastosPresupuestados);
@@ -104,6 +107,10 @@ function aggregateBusinesses(rows) {
     const clientCandidate = getPrincipalClient(row);
     if (item.principalCliente === 'Sin dato' && clientCandidate !== 'Sin dato') {
       item.principalCliente = clientCandidate;
+    }
+
+    if (item.fechaAsignacion === 'Sin dato' && safeText(row.fechaAsignacion) !== 'Sin dato') {
+      item.fechaAsignacion = safeText(row.fechaAsignacion);
     }
 
     const cat = safeText(row.categoria || row.itemNombreGasto || row.itemNombre);
@@ -131,14 +138,17 @@ function aggregateBusinesses(rows) {
 }
 
 function uniqueOptions(rows, field) {
-  return ['Todos', ...new Set(rows.map(r => safeText(r[field])))]
-    .filter((v, i, arr) => arr.indexOf(v) === i)
+  const values = Array.from(new Set(rows.map(r => safeText(r[field]))))
+    .filter(v => v !== 'Todos')
     .sort((a, b) => a.localeCompare(b, 'es'));
+
+  return ['Todos', ...values];
 }
 
 function fillSelect(selectId, options) {
   const select = document.getElementById(selectId);
   select.innerHTML = options.map(opt => `<option value="${opt}">${opt}</option>`).join('');
+  select.value = 'Todos';
 }
 
 function currentFilters() {
@@ -172,25 +182,29 @@ function applyFilters() {
 
 function renderSummaryCards(rows) {
   const totalIngreso = rows.reduce((acc, row) => acc + row.ingreso, 0);
+  const totalFacturado = rows.reduce((acc, row) => acc + row.facturado, 0);
   const totalGasto = rows.reduce((acc, row) => acc + row.gasto, 0);
   const totalPresupuesto = rows.reduce((acc, row) => acc + row.presupuesto, 0);
   const totalMargen = totalIngreso - totalGasto;
   const margenPct = totalIngreso ? totalMargen / totalIngreso : 0;
-  const sobrepresupuesto = rows.filter(row => row.presupuesto > 0 && row.gasto > row.presupuesto).length;
+  const facturadoPct = totalIngreso ? totalFacturado / totalIngreso : 0;
 
   const topBusiness = [...rows].sort((a, b) => b.ingreso - a.ingreso)[0];
-  const topClient = Object.entries(rows.reduce((acc, row) => {
-    acc[row.principalCliente] = (acc[row.principalCliente] || 0) + row.ingreso;
+  const clientSummary = Object.values(rows.reduce((acc, row) => {
+    const key = row.principalCliente;
+    if (!acc[key]) acc[key] = { name: key, ingreso: 0, negocios: 0 };
+    acc[key].ingreso += row.ingreso;
+    acc[key].negocios += 1;
     return acc;
-  }, {})).sort((a, b) => b[1] - a[1])[0];
+  }, {})).sort((a, b) => b.ingreso - a.ingreso)[0];
 
   const cards = [
-    { label: 'Ingreso total', value: formatCurrency(totalIngreso), sub: `${formatNumber(rows.length)} negocios visibles` },
-    { label: 'Gasto total', value: formatCurrency(totalGasto), sub: `Presupuesto: ${formatCurrency(totalPresupuesto)}` },
-    { label: 'Margen', value: formatCurrency(totalMargen), sub: `Margen %: ${(margenPct * 100).toFixed(1)}%` },
-    { label: 'Top negocio', value: topBusiness ? topBusiness.EventoID : 'Sin dato', sub: topBusiness ? formatCurrency(topBusiness.ingreso) : 'Sin datos' },
-    { label: 'Top cliente', value: topClient?.[0] || 'Sin dato', sub: topClient ? formatCurrency(topClient[1]) : 'Sin datos' },
-    { label: 'Alertas', value: formatNumber(sobrepresupuesto), sub: 'Negocios con sobrepresupuesto' }
+    { label: 'Ingreso total', value: compactCurrency(totalIngreso), sub: `${formatNumber(rows.length)} negocios visibles` },
+    { label: 'Facturado', value: compactCurrency(totalFacturado), sub: `Sobre ingreso: ${(facturadoPct * 100).toFixed(1)}%` },
+    { label: 'Gasto total', value: compactCurrency(totalGasto), sub: `Presupuesto: ${compactCurrency(totalPresupuesto)}` },
+    { label: 'Margen', value: compactCurrency(totalMargen), sub: `Margen %: ${(margenPct * 100).toFixed(1)}%` },
+    { label: 'Top negocio', value: topBusiness ? topBusiness.nombre : 'Sin dato', sub: topBusiness ? topBusiness.EventoID : 'Sin datos' },
+    { label: 'Top cliente', value: clientSummary?.name || 'Sin dato', sub: clientSummary ? `${formatNumber(clientSummary.negocios)} negocios` : 'Sin datos' }
   ];
 
   document.getElementById('summaryCards').innerHTML = cards.map(card => `
@@ -517,6 +531,30 @@ function renderAlerts(rows) {
   }).join('');
 }
 
+function renderSummaryBusinessTable(rows) {
+  const tbody = document.getElementById('summaryBusinessTableBody');
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="8" class="muted">No hay negocios visibles con los filtros actuales.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = rows.map(row => {
+    const marginClass = row.margen >= 0 ? 'positive' : 'negative';
+    return `
+      <tr>
+        <td>${row.nombre}<div class="muted">${row.EventoID}</div></td>
+        <td>${row.estado}</td>
+        <td>${row.fechaAsignacion}</td>
+        <td>${formatCurrency(row.ingresoProrrateado)}</td>
+        <td>${formatCurrency(row.facturado)}</td>
+        <td>${formatCurrency(row.gasto)}</td>
+        <td class="${marginClass}">${formatCurrency(row.margen)}</td>
+        <td class="${marginClass}">${(row.margenPct * 100).toFixed(1)}%</td>
+      </tr>
+    `;
+  }).join('');
+}
+
 function renderTable(rows) {
   const tbody = document.getElementById('businessTableBody');
   tbody.innerHTML = rows.map(row => {
@@ -548,13 +586,13 @@ function renderDashboard() {
     : 'Cierre filtrado';
 
   renderSummaryCards(rows);
+  renderSummaryBusinessTable(rows);
   renderBusinessChart(rows);
   renderCategoryChart(rows);
   renderStatusChart(rows);
   renderClientChart(rows);
   renderVarianceChart(rows);
-  renderAlerts(rows);
-  renderTable(rows);
+    renderTable(rows);
   renderExpenseMatrix(state.filteredExpenseRows);
   renderExpenseTable(state.filteredExpenseRows);
 }
@@ -623,6 +661,10 @@ function initialize(data) {
   fillSelect('filterCategoria', uniqueOptions(state.businessRows, 'categoriaEvento'));
   fillSelect('filterCliente', uniqueOptions(state.businessRows, 'principalCliente'));
   fillSelect('filterEstado', uniqueOptions(state.businessRows, 'estado'));
+  document.getElementById('filterArea').value = 'Todos';
+  document.getElementById('filterCategoria').value = 'Todos';
+  document.getElementById('filterCliente').value = 'Todos';
+  document.getElementById('filterEstado').value = 'Todos';
   document.getElementById('searchInput').value = '';
   state.filteredBusinessRows = [...state.businessRows];
   state.filteredExpenseRows = normalizeExpenseRows(state.raw);

@@ -21,42 +21,44 @@
       <div class="badge" id="recordCount">0 negocios</div>
     </header>
 
-    <section class="toolbar panel">
-      <div class="toolbar-group toolbar-group--source">
-        <div>
-          <div class="toolbar-label">Fuente de datos</div>
-          <div class="tiny-note" id="sourceLabel">Fuente actual: data.json</div>
+    <div class="sticky-controls">
+      <section class="toolbar panel">
+        <div class="toolbar-group toolbar-group--source">
+          <div>
+            <div class="toolbar-label">Fuente de datos</div>
+            <div class="tiny-note" id="sourceLabel">Fuente actual: data.json</div>
+          </div>
+          <label class="upload-btn" for="fileInput">Subir JSON</label>
+          <input id="fileInput" type="file" accept="application/json" />
         </div>
-        <label class="upload-btn" for="fileInput">Subir JSON</label>
-        <input id="fileInput" type="file" accept="application/json" />
-      </div>
 
-      <div class="toolbar-group toolbar-group--filters">
-        <label>
-          <span>Área de negocio</span>
-          <select id="filterArea"></select>
-        </label>
-        <label>
-          <span>Categoría evento</span>
-          <select id="filterCategoria"></select>
-        </label>
-        <label>
-          <span>Principal cliente</span>
-          <select id="filterCliente"></select>
-        </label>
-        <label>
-          <span>Estado negocio</span>
-          <select id="filterEstado"></select>
-        </label>
-        <button id="resetFilters" class="ghost-btn">Limpiar filtros</button>
-      </div>
-    </section>
+        <div class="toolbar-group toolbar-group--filters">
+          <label>
+            <span>Área de negocio</span>
+            <select id="filterArea"></select>
+          </label>
+          <label>
+            <span>Categoría evento</span>
+            <select id="filterCategoria"></select>
+          </label>
+          <label>
+            <span>Principal cliente</span>
+            <select id="filterCliente"></select>
+          </label>
+          <label>
+            <span>Estado negocio</span>
+            <select id="filterEstado"></select>
+          </label>
+          <button id="resetFilters" class="ghost-btn">Limpiar filtros</button>
+        </div>
+      </section>
 
-    <section class="tabs-bar">
-      <button class="tab-btn is-active" data-page="resumen">Resumen ejecutivo</button>
-      <button class="tab-btn" data-page="detalle">Detalle operativo</button>
-      <button class="tab-btn" data-page="gasto">Detalle de gasto</button>
-    </section>
+      <section class="tabs-bar panel panel--tabs">
+        <button class="tab-btn is-active" data-page="resumen">Resumen ejecutivo</button>
+        <button class="tab-btn" data-page="detalle" hidden aria-hidden="true">Detalle operativo</button>
+        <button class="tab-btn" data-page="gasto">Detalle de gasto</button>
+      </section>
+    </div>
 
     <main>
       <section class="dashboard-page is-active" id="page-resumen">
@@ -68,6 +70,32 @@
         </section>
 
         <section class="cards-grid" id="summaryCards"></section>
+
+        <section class="panel table-panel span-full">
+          <div class="panel-head">
+            <div>
+              <h3>Resumen por negocio</h3>
+              <p class="muted">Vista rápida del estado, fecha y rentabilidad de cada negocio visible</p>
+            </div>
+          </div>
+          <div class="table-wrapper table-wrapper--compact">
+            <table>
+              <thead>
+                <tr>
+                  <th>Negocio</th>
+                  <th>EstadoNV</th>
+                  <th>Fecha asignación</th>
+                  <th>Ingreso</th>
+                  <th>Facturado</th>
+                  <th>Gasto</th>
+                  <th>Margen</th>
+                  <th>Utilidad %</th>
+                </tr>
+              </thead>
+              <tbody id="summaryBusinessTableBody"></tbody>
+            </table>
+          </div>
+        </section>
 
         <section class="grid two-col">
           <article class="panel chart-panel">
@@ -92,7 +120,7 @@
         </section>
 
         <section class="grid two-col">
-          <article class="panel chart-panel">
+          <article class="panel chart-panel span-full">
             <div class="panel-head">
               <div>
                 <h3>Distribución por estado</h3>
@@ -101,17 +129,7 @@
             </div>
             <div class="chart-wrap chart-wrap--donut"><canvas id="statusChart"></canvas></div>
           </article>
-
-          <article class="panel table-panel">
-            <div class="panel-head">
-              <div>
-                <h3>Alertas</h3>
-                <p class="muted">Negocios con sobrepresupuesto o margen negativo</p>
-              </div>
-            </div>
-            <div id="alertsList" class="alerts-list"></div>
-          </article>
-        </section>
+</section>
       </section>
 
       <section class="dashboard-page" id="page-detalle">
